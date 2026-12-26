@@ -2,7 +2,7 @@
 <html lang="nl"><head><meta charset="utf-8">
 <title>Dagroutine</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ffffff"><meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff"><meta name="versie" content="3"><meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dagroutine"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icoon-180.png"><link rel="icon" href="icoon-192.png">
@@ -358,15 +358,21 @@ addEventListener('change',async e=>{
   render()});
 S.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='fn'){e.preventDefault();A.fsave()}});
 let tick=today()+partOf(clock());setInterval(()=>{const n=today()+partOf(clock());if(n!==tick){tick=n;ui.open={}}if(!document.hidden&&state==='ok')render()},60000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state==='ok')render()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state==='ok'){render();nieuw()}});
 // ---- start
+// Nieuwe versie online? Dan vanzelf herladen, maar niet terwijl je iets aan het invullen bent
+const VR=/name="versie" content="(\d+)"/,V=document.querySelector('meta[name=versie]').content;
+async function nieuw(){
+  try{const r=await fetch('./?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).match(VR)?.[1];
+    if(v&&v!==V&&!S.open&&sessionStorage.getItem('v')!==v){sessionStorage.setItem('v',v);location.reload()}}catch{}}
 async function boot(){
   local=true;let t=null;
   try{t=localStorage.getItem('dagroutine')}catch{}
   try{base=t?JSON.parse(t):START;if(!base.cfg?.pl){base=mrg(PLAN,base);base.cfg={...base.cfg,pl:1};localStorage.setItem('dagroutine',JSON.stringify(base))}}catch{state='dead';return render()}
   ready=true;state='ok';render();
   navigator.storage?.persist?.().catch(()=>{});
-  if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
+  if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+  nieuw()}
 function start(d){
   if(d?.tab)ui={...ui,tab:d.tab,wk:d.wk||0};render();
   if(d?.F){ui.F=d.F;ui.sh={k:'form'};const w=setInterval(()=>{if(ready){clearInterval(w);drawSheet();S.showModal()}},200)}
