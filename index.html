@@ -181,6 +181,7 @@ function openOld(){
   for(let i=14;i>0;i--){const d=add(today(),-i);for(const[id,t]of Object.entries(day(d).tasks||{}))if(!t.del&&!t.mv&&!t.x&&!t.done)r.push({d,id,...t,l:label(c,t)})}
   return r}
 // ---- schermen
+const PLAN={"d-2026-12-19":{"vk":{"alg":true}},"d-2026-12-20":{"vk":{"alg":true}},"d-2026-12-21":{"vk":{"alg":true}},"d-2026-12-22":{"vk":{"sch":true}},"d-2026-12-23":{"vk":{"sch":true}},"d-2026-12-24":{"vk":{"sch":true},"nt":"tot 16u"},"d-2026-12-25":{"vk":{"sch":true},"nt":"tot 16u"},"d-2026-12-26":{"vk":{"sch":true}},"d-2026-12-27":{"vk":{"ana":true}},"d-2026-12-28":{"vk":{"ana":true}},"d-2026-12-29":{"vk":{"mec":true}},"d-2026-12-30":{"vk":{"mec":true}},"d-2026-12-31":{"vk":{"mec":true},"nt":"tot 16u"},"d-2027-01-02":{"vk":{"mec":true}},"d-2027-01-03":{"vk":{"bed":true}},"d-2027-01-04":{"vk":{"alg":true}},"d-2027-01-05":{"vk":{"alg":true}},"d-2027-01-06":{"vk":{"alg":true}},"d-2027-01-07":{"vk":{"alg":true}},"d-2027-01-09":{"vk":{"sch":true}},"d-2027-01-10":{"vk":{"sch":true}},"d-2027-01-11":{"vk":{"sch":true}},"d-2027-01-12":{"vk":{"sch":true}},"d-2027-01-14":{"vk":{"ana":true}},"d-2027-01-15":{"vk":{"ana":true}},"d-2027-01-16":{"vk":{"ana":true}},"d-2027-01-17":{"vk":{"ana":true}},"d-2027-01-18":{"vk":{"ana":true}},"d-2027-01-19":{"vk":{"ana":true}},"d-2027-01-21":{"vk":{"mec":true}},"d-2027-01-22":{"vk":{"mec":true}},"d-2027-01-23":{"vk":{"mec":true}},"d-2027-01-24":{"vk":{"mec":true}},"d-2027-01-25":{"vk":{"bed":true}},"d-2027-01-26":{"vk":{"bed":true}},"d-2027-01-27":{"vk":{"bed":true}},"d-2027-01-01":{"vrij":true}};
 const START={"cfg": {"blok": {"a": "2026-12-19", "b": "2027-01-28"}, "vak": [{"id": "alg", "n": "Algebra", "c": 0}, {"id": "sch", "n": "Scheikunde", "c": 1}, {"id": "ana", "n": "Analyse I", "c": 2}, {"id": "mec", "n": "Mechanica", "c": 3}, {"id": "bed", "n": "Bedrijfskunde", "c": 4}], "ex": [{"id": "x1", "n": "Algebra", "d": "2027-01-07"}, {"id": "x2", "n": "Algebra pc", "d": "2027-01-08"}, {"id": "x3", "n": "Scheikunde", "d": "2027-01-13"}, {"id": "x4", "n": "Analyse I", "d": "2027-01-20"}, {"id": "x5", "n": "Mechanica", "d": "2027-01-25"}, {"id": "x6", "n": "Bedrijfskunde", "d": "2027-01-28"}], "race": {"n": "10 Miles Antwerpen", "d": "2027-04-18", "a": "2026-12-19"}}, "d-2027-01-01": {"vrij": true}};
 let ui={tab:'nu',wk:0,open:{},F:null,sh:null},popped='',hold='';
 function rowH(t,d,noTick){
@@ -202,7 +203,7 @@ function vNu(){
 function blocks(d){
   const c=cfg(),o=day(d),b=[],sp=isSport(c,d,o),seen=new Set();
   for(const e of exams(c,d))b.push(['vx','Examen '+e.n]);
-  for(const v of c.vak){const t=Object.values(o.tasks||{}).some(t=>t.v===v.id&&!t.del&&!t.mv&&!t.x);if((o.vk||{})[v.id]||t&&(o.vk||{})[v.id]!==false){b.push(['v'+(v.c%6),v.n]);seen.add(v.id)}}
+  for(const v of c.vak){const t=Object.values(o.tasks||{}).some(t=>t.v===v.id&&!t.del&&!t.mv&&!t.x);if((o.vk||{})[v.id]||t&&(o.vk||{})[v.id]!==false){b.push(['v'+(v.c%6),v.n+(o.nt?' '+o.nt:'')]);seen.add(v.id)}}
   if(!b.length&&sp)b.push(['vf',o.vrij?'Vrij':c.sport.n||'Sport']);
   if(!b.length)return`<small style="font-size:17px">${o.vrij?'Vrij':'Nog leeg'}</small>`;
   return`<span class="bl">${b.map(([k,n],i)=>`<span class="${k}"><span>${E(n)}</span>${sp&&i===b.length-1?`<i class="rn">${RN}</i>`:''}</span>`).join('')}</span>`}
@@ -362,7 +363,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state==='
 async function boot(){
   local=true;let t=null;
   try{t=localStorage.getItem('dagroutine')}catch{}
-  try{base=t?JSON.parse(t):START}catch{state='dead';return render()}
+  try{base=t?JSON.parse(t):START;if(!base.cfg?.pl){base=mrg(PLAN,base);base.cfg={...base.cfg,pl:1};localStorage.setItem('dagroutine',JSON.stringify(base))}}catch{state='dead';return render()}
   ready=true;state='ok';render();
   navigator.storage?.persist?.().catch(()=>{});
   if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
