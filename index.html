@@ -2,7 +2,7 @@
 <html lang="nl"><head><meta charset="utf-8">
 <title>Dagroutine</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ffffff"><meta name="versie" content="4"><meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff"><meta name="versie" content="5"><meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dagroutine"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icoon-180.png"><link rel="icon" href="icoon-192.png">
@@ -105,7 +105,7 @@ const diff=(a,b)=>Math.round((D(b)-D(a))/864e5),dow=s=>(D(s).getDay()+6)%7,today
 const clock=()=>{const d=new Date();return p2(d.getHours())+':'+p2(d.getMinutes())};
 const partOf=h=>h<='12:00'?'o':h<='18:00'?'n':'a';
 const uu=n=>String(Math.round(n*100)/100).replace('.',',');
-const fu=n=>{const m=Math.round(n*60),h=Math.floor(m/60);return m%60?h+'u'+p2(m%60):h+' u'};
+const fu=n=>{const m=Math.round(n*60),h=Math.floor(m/60);return!h&&m?m+' min':m%60?h+'u'+p2(m%60):h+' u'};
 const kl=h=>h.replace(/^0/,'');
 const inD=n=>n===0?'vandaag':n===1?'morgen':'over '+n+' dagen';
 const long=s=>DL[dow(s)]+' '+D(s).getDate()+' '+MN[D(s).getMonth()];
@@ -152,17 +152,18 @@ function past(c,o,t,d){
   if(t.v!=='*'||(o.r||{})[t.id])return true;
   if(exams(c,d).length)return !!vdag(c,d)&&(t.b||t.h)>='13:00';
   return !(o.nt==='tot 16u'&&t.h>'16:00')}
+const deel=x=>({done:!!x&&!x.half,hu:x&&x.half?x.u:0});
 function items(d){
   const c=cfg(),o=day(d),r=[];
-  for(const[id,t]of Object.entries(o.tasks||{}))if(!t.del&&!t.mv&&!t.x)r.push({k:'t',id,...t,l:label(c,t),done:!!t.done});
-  if(!o.vrij)for(const t of c.rout)if(t.d.includes(dow(d))&&d>=(t.s||'')&&past(c,o,t,d))r.push({k:'r',...t,v:t.v==='*'?vdag(c,d):t.v,l:label(c,t,d),done:!!(o.r||{})[t.id]});
+  for(const[id,t]of Object.entries(o.tasks||{}))if(!t.del&&!t.mv&&!t.x)r.push({k:'t',id,...t,l:label(c,t),done:!!t.done,hu:t.done?0:t.hu||0});
+  if(!o.vrij)for(const t of c.rout)if(t.d.includes(dow(d))&&d>=(t.s||'')&&past(c,o,t,d))r.push({k:'r',...t,v:t.v==='*'?vdag(c,d):t.v,l:label(c,t,d),...deel((o.r||{})[t.id])});
   if(isSport(c,d,o))r.push({k:'s',id:'s',l:c.sport.n||'Sport',h:c.sport.h,p:'a',done:!!o.s});
   for(const t of r)t.p=t.q||(t.h?partOf(t.h):t.p||'o');
   return r.sort((a,b)=>(a.h||'99')<(b.h||'99')?-1:(a.h||'99')>(b.h||'99')?1:0)}
 function studied(d){
   const c=cfg(),o=day(d),by={};let s=0;
   const plus=(v,u)=>{if(!u)return;s+=u;const n=vak(c,v)?.n||'Andere';by[n]=(by[n]||0)+u};
-  for(const t of Object.values(o.tasks||{}))if(t.done&&!t.del)plus(t.v,t.u);
+  for(const t of Object.values(o.tasks||{}))if(!t.del)plus(t.v,t.done?t.u:t.hu);
   for(const t of Object.values(o.r||{}))if(t)plus(t.v,t.u);
   return{s,by}}
 function liveG(d){
@@ -172,7 +173,7 @@ function goals(d){
   const o=day(d),g=d<today()&&o.g?o.g:liveG(d),r=[];
   if(g.u){const s=studied(d).s;r.push({n:'Studeren',ok:s>=g.u,e:Number.isInteger(s)&&Number.isInteger(g.u)?s+' van '+g.u+' u':fu(s)+' van '+fu(g.u)})}
   if(g.s)r.push({n:g.s,ok:!!o.s});
-  for(const t of g.r||[])r.push({n:t.n,ok:!!(o.r||{})[t.id]});
+  for(const t of g.r||[])r.push({n:t.n,ok:deel((o.r||{})[t.id]).done});
   return r}
 function status(d){
   const c=cfg();if(!c.start||d<c.start||d>today())return'';
@@ -203,18 +204,18 @@ const PLAN={"d-2026-12-19":{"vk":{"alg":true}},"d-2026-12-20":{"vk":{"alg":true}
 const START={"cfg": {"blok": {"a": "2026-12-19", "b": "2027-01-28"}, "vak": [{"id": "alg", "n": "Algebra", "c": 0}, {"id": "sch", "n": "Scheikunde", "c": 1}, {"id": "ana", "n": "Analyse I", "c": 2}, {"id": "mec", "n": "Mechanica", "c": 3}, {"id": "bed", "n": "Bedrijfskunde", "c": 4}], "ex": [{"id": "x1", "n": "Algebra", "d": "2027-01-07"}, {"id": "x2", "n": "Algebra pc", "d": "2027-01-08"}, {"id": "x3", "n": "Scheikunde", "d": "2027-01-13"}, {"id": "x4", "n": "Analyse I", "d": "2027-01-20"}, {"id": "x5", "n": "Mechanica", "d": "2027-01-25"}, {"id": "x6", "n": "Bedrijfskunde", "d": "2027-01-28"}], "race": {"n": "10 Miles Antwerpen", "d": "2027-04-18", "a": "2026-12-19"}}, "d-2027-01-01": {"vrij": true}};
 let ui={tab:'nu',wk:0,open:{},F:null,sh:null},popped='',hold='';
 function rowH(t,d,noTick){
-  const late=!t.done&&t.h&&(d<today()||d===today()&&t.h<clock());
-  return`<div class="row ${t.done?'done':''} ${late?'late':''} ${popped===t.id?'pop':''}">${noTick?'':`<button class="tk" data-a="tick" data-f="k${E(t.id)}" data-d="${d}" data-k="${t.k}" data-i="${E(t.id)}" role="checkbox" aria-checked="${t.done}" aria-label="${E(t.l)}"><i>${CK}</i></button>`}<button class="tx" data-a="edit" data-f="e${E(t.id)}" data-d="${d}" data-k="${t.k}" data-i="${E(t.id)}">${E(t.l)}${t.u&&!t.b?` <em>${fu(t.u)}</em>`:''}</button>${t.h?`<time>${t.b?E(kl(t.b)+'–'+kl(t.h)):E(t.h)}</time>`:''}</div>`}
+  const late=!t.done&&!t.hu&&t.h&&(d<today()||d===today()&&t.h<clock());
+  return`<div class="row ${t.done?'done':''} ${late?'late':''} ${popped===t.id?'pop':''}">${noTick?'':`<button class="tk" data-a="tick" data-f="k${E(t.id)}" data-d="${d}" data-k="${t.k}" data-i="${E(t.id)}" role="checkbox" aria-checked="${t.hu?'mixed':t.done}" aria-label="${E(t.l)}"><i${t.hu?` style="background:conic-gradient(var(--sage) ${Math.round(t.hu/t.u*100)}%,#fff 0);border-color:var(--sage)"`:''}>${CK}</i></button>`}<button class="tx" data-a="${t.u&&!noTick?'deel':'edit'}" data-f="e${E(t.id)}" data-d="${d}" data-k="${t.k}" data-i="${E(t.id)}">${E(t.l)}${t.u&&!t.b?` <em>${fu(t.u)}</em>`:''}</button>${t.hu?`<time>${fu(t.hu)} van ${fu(t.u)}</time>`:t.h?`<time>${t.b?E(kl(t.b)+'–'+kl(t.h)):E(t.h)}</time>`:''}</div>`}
 function vNu(){
   const d=today(),L=items(d),n=L.filter(t=>t.done).length,old=openOld(),cur=hold||partOf(clock());
   const has=p=>L.some(t=>t.p===p),und=p=>L.some(t=>t.p===p&&!t.done);
   const ord=['o','n','a'],aft=ord.slice(ord.indexOf(cur));
   const auto=hold||aft.find(und)||ord.find(und)||(has(cur)?cur:'');
-  let h=`<div class="top"><h1>${DL[dow(d)]}</h1><div><button class="ib" data-a="set" data-f="set" aria-label="Instellingen">${GR}</button><button class="ib" data-a="new" data-f="new" data-d="${d}" aria-label="Taak toevoegen">${PL}</button></div></div><div class="bar" role="img" aria-label="${n} van ${L.length} gedaan"><i style="width:${L.length?n/L.length*100:0}%"></i></div>`;
+  let h=`<div class="top"><h1>${DL[dow(d)]}</h1><div><button class="ib" data-a="set" data-f="set" aria-label="Instellingen">${GR}</button><button class="ib" data-a="new" data-f="new" data-d="${d}" aria-label="Taak toevoegen">${PL}</button></div></div><div class="bar" role="img" aria-label="${n} van ${L.length} gedaan"><i style="width:${L.length?(n+L.reduce((a,t)=>a+(t.hu?t.hu/t.u:0),0))/L.length*100:0}%"></i></div>`;
   if(old.length)h+=`<button class="carry" data-a="old" data-f="old"><span>${old.length===1?'1 taak':old.length+' taken'} van eerder niet af</span>${I('M10 7l5 5-5 5','style="width:19px"')}</button>`;
   if(!L.length)h+=`<p class="emp">${day(d).vrij?'Vrije dag. Geniet ervan.':'Nog niks voor vandaag. Tik op + om iets toe te voegen.'}</p>`;
   for(const p of ord)if(has(p)){
-    const P=L.filter(t=>t.p===p),on=ui.open[p]??p===auto,late=P.some(t=>!t.done&&t.h&&t.h<clock());
+    const P=L.filter(t=>t.p===p),on=ui.open[p]??p===auto,late=P.some(t=>!t.done&&!t.hu&&t.h&&t.h<clock());
     h+=`<section class="ps ${on?'on':''}"><button class="fold" data-a="fold" data-f="p${p}" data-v="${p}" data-on="${on}" aria-expanded="${on}">${PN[p]}<span class="${late?'late':''}">${P.filter(t=>t.done).length} van ${P.length}${CV}</span></button>${on?P.map(t=>rowH(t,d)).join(''):''}</section>`}
   if(L.length&&n===L.length)h+='<p class="ok">Alles gedaan vandaag.</p>';
   return h}
@@ -251,7 +252,7 @@ function render(){
   const f=M.contains(document.activeElement)&&document.activeElement.dataset.f,y=M.scrollTop;
   M.innerHTML=state==='load'?`<div class="top"><h1>${DL[dow(today())]}</h1></div><div class="bar"></div><p class="emp">Je gegevens laden…</p>`:state==='slow'?`<div class="top"><h1>${DL[dow(today())]}</h1></div><div class="bar"></div><p class="emp">Je gegevens zijn nog niet bereikbaar. Controleer je verbinding. Zodra het lukt, verschijnt alles vanzelf.</p>`:state==='dead'?`<p class="emp">Je bewaarde gegevens zijn niet leesbaar. Sluit de app en open hem opnieuw.</p>`:ui.tab==='plan'?vPlan():ui.tab==='stats'?vStats():vNu();
   M.scrollTop=y;if(f)M.querySelector(`[data-f="${CSS.escape(f)}"]`)?.focus({preventScroll:true});
-  if(S.open&&['day','stat','old'].includes(ui.sh?.k))drawSheet()}
+  if(S.open&&['day','stat','old','deel'].includes(ui.sh?.k))drawSheet()}
 // ---- vensters
 const head=t=>`<header><b>${E(t)}</b><button class="ib" data-a="close" aria-label="Sluiten">${X}</button></header>`;
 const chip=(a,v,l,on)=>`<button type="button" data-a="${a}" data-v="${E(v)}" data-f="c${a}${E(v)}" aria-pressed="${!!on}">${E(l)}</button>`;
@@ -260,7 +261,7 @@ function sheet(k,x={}){ui.sh={k,...x};drawSheet();if(!S.open)S.showModal();S.scr
 function shut(){const b=ui.sh?.back;ui.F=null;if(b)return sheet(b.k,b);ui.sh=null;S.close()}
 function drawSheet(){
   const s=ui.sh;if(!s)return;const f=S.contains(document.activeElement)&&document.activeElement.dataset.f,y=S.scrollTop;
-  S.innerHTML='<div class="sh">'+({day:sDay,stat:sStat,old:sOld,form:sForm,set:sSet})[s.k](s)+'</div>';
+  S.innerHTML='<div class="sh">'+({day:sDay,stat:sStat,old:sOld,form:sForm,set:sSet,deel:sDeel})[s.k](s)+'</div>';
   S.scrollTop=y;if(f)S.querySelector(`[data-f="${CSS.escape(f)}"]`)?.focus({preventScroll:true})}
 function sDay({d}){
   const c=cfg(),o=day(d),L=items(d),used=v=>Object.values(o.tasks||{}).some(t=>t.v===v&&!t.del&&!t.mv&&!t.x),e=exams(c,d);
@@ -275,6 +276,11 @@ function sStat({d}){
   return head(long(d))+`<div class="num">${s%1?fu(s):s}<span>${s%1?'':'uur '}gestudeerd</span></div>${g?`<p>Je doel ${d<today()?'was':'is'} ${g%1?fu(g):g+' uur'}</p>`:''}`+
   B.map(([n,u])=>`<div class="vb"><div><span>${E(n)}</span><small style="font-size:16px">${fu(u)}</small></div><p><i style="width:${u/s*100}%"></i></p></div>`).join('')+
   `<h2>Doelen</h2>${G.length?G.map(gH).join(''):'<p>Geen doelen op deze dag.</p>'}<button class="big l" data-a="day" data-d="${d}">Taken van deze dag</button>`}
+function sDeel({d,kk:k,i}){
+  const t=items(d).find(x=>x.k===k&&x.id===i);if(!t)return head('Taak');const o=[];
+  for(let u=.5;u<t.u;u+=.5)o.push(u);
+  const b=(v,l,on)=>`<button class="big l" style="margin:0;${on?'background:var(--sage);color:#fff':''}" data-a="dset" data-v="${v}" data-f="d${v}" aria-pressed="${on}">${l}</button>`;
+  return head(t.l)+`<p>Hoeveel heb je hiervan gedaan?</p><div class="two" style="margin-top:18px">${o.map(u=>b(u,fu(u),t.hu===u)).join('')}${b(t.u,'Alles, '+fu(t.u),t.done)}${t.done||t.hu?b(0,'Niets',false):''}</div><button class="lk" style="margin-top:22px;color:var(--mut)" data-a="dedit">Taak zelf aanpassen</button>`}
 function sOld(){
   const L=openOld();if(!L.length){setTimeout(()=>{if(ui.sh?.k==='old')shut()});return head('Alles opgeruimd')}
   return head('Nog niet af')+`<p>Wat doe je ermee? Houden zet de taak bij vandaag.</p>`+L.map(t=>`<div style="border-top:1px solid var(--line);padding:14px 0;margin-top:10px">${E(t.l)} <small style="font-size:16px">${DN[dow(t.d)]} ${D(t.d).getDate()}</small><div class="two"><button class="big l" data-a="keep" data-d="${t.d}" data-i="${E(t.id)}">Houden</button><button class="big l" data-a="drop" data-d="${t.d}" data-i="${E(t.id)}">Schrappen</button></div></div>`).join('')}
@@ -308,9 +314,16 @@ const A={
   tick({dataset:{d,k,i}}){
     const t=items(d).find(x=>x.k===k&&x.id===i);if(!t)return;const on=!t.done;
     begin();
-    if(!saveDay(d,k==='t'?{tasks:{[i]:{done:on}}}:k==='s'?{s:on}:{r:{[i]:on?{n:t.l,v:t.v||'',u:t.u||0}:false}}))return;
+    if(!saveDay(d,k==='t'?{tasks:{[i]:{done:on,hu:0}}}:k==='s'?{s:on}:{r:{[i]:on?{n:t.l,v:t.v||'',u:t.u||0,half:false}:false}}))return;
     if(on){popped=i;if(d===today()&&!S.open){hold=t.p;clearTimeout(A.h);A.h=setTimeout(()=>{hold='';render()},1100)}try{navigator.vibrate?.(12)}catch{}}
     render();popped=''},
+  deel({dataset:{d,k,i}}){sheet('deel',{d,kk:k,i,back:ui.sh})},
+  dset(b){
+    const{d,kk:k,i}=ui.sh,u=+b.dataset.v,t=items(d).find(x=>x.k===k&&x.id===i);if(!t)return shut();
+    const vol=u>=t.u;begin();
+    if(!saveDay(d,k==='t'?{tasks:{[i]:{done:vol,hu:vol?0:u}}}:{r:{[i]:u?{n:t.l,v:t.v||'',u,half:!vol}:false}}))return;
+    shut();render()},
+  dedit(){const{d,kk:k,i,back}=ui.sh;ui.sh=back||null;A.edit({dataset:{d,k,i}})},
   new(b){openForm(newF(b.dataset.d),ui.sh)},
   old(){sheet('old')},
   day(b){sheet('day',{d:b.dataset.d})},
